@@ -203,36 +203,33 @@ loadEndpoint().then(function(cfg){
     return;
   }
 
-  Promise.all([detectIPv6(), probeHttps(cfg.ipv4)]).then(function(res){
+  Promise.all([detectIPv6()]).then(function(res){
     var has6 = res[0];
-    var alive4 = res[1];
 
     // 1) 有 IPv6 且配了 IPv6 地址 → 走快线
     if (has6 && cfg.ipv6){
       tip.textContent = '检测到 IPv6，正在进入快线…';
-      setTimeout(function(){ location.replace(cfg.ipv6); }, 1200);
+      setTimeout(function(){ location.replace(cfg.ipv6); }, 1000);
       return;
     }
 
-    // 2) 通用线路可用 → 走通用线路
-    if (cfg.ipv4 && alive4){
+    // 2) 否则直接走通用线路（地址由 endpoint.json 自动更新）
+    if (cfg.ipv4){
       tip.textContent = '正在进入…';
-      setTimeout(function(){ location.replace(cfg.ipv4); }, 900);
+      setTimeout(function(){ location.replace(cfg.ipv4); }, 700);
       return;
     }
 
-    // 3) 通用线路挂了，但用户有 IPv6 → 仍然给快线
-    if (has6 && cfg.ipv6){
-      tip.textContent = '通用线路维护中，请走 IPv6 快线';
+    // 3) 只有 IPv6 一条线，但设备没有 IPv6
+    if (cfg.ipv6){
       spinner.style.display = 'none';
+      tip.textContent = '当前网络没有 IPv6，可以试试手机流量或下面的按钮';
       return;
     }
 
-    // 4) 都不行
+    // 4) 都没有
     spinner.style.display = 'none';
-    tip.textContent = cfg.ipv4
-      ? '线路暂时有点忙，点下面的按钮再试一次'
-      : '线路正在维护，请稍后再来 🎄';
+    tip.textContent = '线路正在维护，请稍后再来 🎄';
   });
 });
 
