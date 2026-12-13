@@ -213,10 +213,18 @@ loadEndpoint().then(function(cfg){
       return;
     }
 
-    // 2) 否则直接走通用线路（地址由 endpoint.json 自动更新）
+    // 2) 通用线路先自检，避免把用户送进「No tunnel here」死链
     if (cfg.ipv4){
-      tip.textContent = '正在进入…';
-      setTimeout(function(){ location.replace(cfg.ipv4); }, 700);
+      tip.textContent = '正在确认线路…';
+      probeHttps(cfg.ipv4).then(function(alive){
+        if (alive){
+          tip.textContent = '正在进入…';
+          setTimeout(function(){ location.replace(cfg.ipv4); }, 500);
+        } else {
+          spinner.style.display = 'none';
+          tip.textContent = '线路正在切换，请稍后刷新，或试试下面的按钮';
+        }
+      });
       return;
     }
 
