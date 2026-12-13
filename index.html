@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
 <title>圣诞祝福 · 正在进入</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -27,7 +28,7 @@
     100%{transform:translateY(105vh) translateX(30px);opacity:.15}
   }
   .card{
-    position:relative;z-index:2;width:min(400px,88vw);padding:44px 28px 34px;
+    position:relative;z-index:2;width:min(400px,88vw);padding:40px 26px 30px;
     text-align:center;border-radius:26px;
     background:linear-gradient(160deg,rgba(255,255,255,.09),rgba(255,255,255,.03));
     border:1px solid rgba(255,255,255,.13);
@@ -38,27 +39,28 @@
   .tree{font-size:52px;line-height:1;animation:bob 2.6s ease-in-out infinite}
   @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
   h1{
-    margin:18px 0 10px;font-size:1.5rem;font-weight:700;letter-spacing:.06em;
+    margin:16px 0 10px;font-size:1.5rem;font-weight:700;letter-spacing:.06em;
     background:linear-gradient(115deg,#fff 10%,#ffe6a8 45%,#ff9db4 75%,#8fffd4 100%);
     -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
   }
-  .tip{font-size:.84rem;color:rgba(200,220,245,.72);letter-spacing:.08em;min-height:1.3em}
+  .tip{font-size:.84rem;color:rgba(200,220,245,.78);letter-spacing:.08em;min-height:1.3em;line-height:1.7}
   .spinner{
-    width:34px;height:34px;margin:26px auto 0;border-radius:50%;
+    width:32px;height:32px;margin:20px auto 0;border-radius:50%;
     border:2.5px solid rgba(255,255,255,.14);border-top-color:#ffd166;
     animation:spin .9s linear infinite;
   }
   @keyframes spin{to{transform:rotate(360deg)}}
-  .manual{display:none;flex-direction:column;gap:10px;margin-top:24px}
+  .manual{display:flex;flex-direction:column;gap:10px;margin-top:20px}
   .btn{
-    display:block;padding:14px 10px;border-radius:14px;text-decoration:none;
-    font-size:.9rem;font-weight:600;color:#fff;
+    display:block;padding:13px 10px;border-radius:14px;text-decoration:none;
+    font-size:.88rem;font-weight:600;color:#fff;
     background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);
     transition:background .25s,transform .2s;
   }
   .btn:hover{background:rgba(255,255,255,.16)}
   .btn:active{transform:scale(.97)}
-  .foot{margin-top:22px;font-size:.66rem;letter-spacing:.14em;color:rgba(150,180,220,.35)}
+  .btn[hidden]{display:none}
+  .foot{margin-top:20px;font-size:.64rem;letter-spacing:.12em;color:rgba(150,180,220,.4);line-height:1.8}
 </style>
 </head>
 <body>
@@ -67,29 +69,39 @@
 <div class="card">
   <div class="tree">🎄</div>
   <h1>圣诞祝福</h1>
-  <p class="tip" id="tip">正在为你选择最快的线路…</p>
+  <p class="tip" id="tip">正在获取最新线路…</p>
   <div class="spinner" id="spinner"></div>
 
   <div class="manual" id="manual">
-    <a class="btn" id="btn6" href="#">进入（IPv6 快线）</a>
-    <a class="btn" id="btn4" href="#">进入（通用线路）</a>
+    <a class="btn" id="btn6" href="#" hidden>进入 · IPv6 快线</a>
+    <a class="btn" id="btn4" href="#" hidden>进入 · 通用线路</a>
   </div>
 
-  <div class="foot">Merry Christmas</div>
+  <div class="foot" id="foot">Merry Christmas</div>
 </div>
 
 <script>
 /* ============================================================
-   线路配置：隧道地址变化时，只需要改下面这一行
+   圣诞祝福 · 跳转页（自动更新版）
+   ------------------------------------------------------------
+   线路不再写死：每次打开都去同目录读 endpoint.json
+   这个文件由电脑上的 update-github.ps1 在隧道地址变化时自动推送，
+   所以隧道换域名后，这个页面会自动跟上，不用手动改代码。
 ============================================================ */
-var IPV6_URL = 'http://uoxiaohei.dynv6.net:8787';
-var IPV4_URL = 'https://nirvana-kings-worldwide-earth.trycloudflare.com';
+
+/* 读不到 endpoint.json 时的保底地址（尽量保持最新） */
+var FALLBACK = {
+  ipv6: 'http://uoxiaohei.dynv6.net:8787',
+  ipv4: '',
+  updated: ''
+};
+
+var ENDPOINT_JSON = 'endpoint.json';
 
 /* ---------- 雪花 ---------- */
 (function(){
   var box = document.getElementById('snow');
-  var n = 34;
-  for (var i = 0; i < n; i++) {
+  for (var i = 0; i < 34; i++) {
     var s = document.createElement('i');
     var size = (Math.random() * 3 + 2).toFixed(1);
     s.style.left = (Math.random() * 100) + '%';
@@ -102,45 +114,136 @@ var IPV4_URL = 'https://nirvana-kings-worldwide-earth.trycloudflare.com';
   }
 })();
 
-/* ---------- 探测 IPv6 ---------- */
+/* ---------- 读取最新线路 ---------- */
+function loadEndpoint(){
+  var url = ENDPOINT_JSON + '?t=' + Date.now();
+  return fetch(url, { cache: 'no-store' })
+    .then(function(r){ return r.ok ? r.json() : null; })
+    .then(function(j){
+      if (!j) return FALLBACK;
+      return {
+        ipv6: typeof j.ipv6 === 'string' ? j.ipv6 : FALLBACK.ipv6,
+        ipv4: typeof j.ipv4 === 'string' ? j.ipv4 : '',
+        updated: j.updated || ''
+      };
+    })
+    .catch(function(){ return FALLBACK; });
+}
+
+/* ---------- 探测是否真的有 IPv6 ---------- */
 function detectIPv6(){
+  var sources = [
+    'https://api6.ipify.org?format=json',
+    'https://v6.ident.me',
+    'https://ipv6.icanhazip.com'
+  ];
+
   return new Promise(function(resolve){
     var done = false;
-    var timer = setTimeout(function(){
-      if (!done) { done = true; resolve(false); }
-    }, 2500);
+    var timer = setTimeout(function(){ finish(false); }, 2600);
 
-    try {
-      fetch('https://api6.ipify.org?format=json', { cache: 'no-store' })
-        .then(function(r){
-          if (!done) { done = true; clearTimeout(timer); resolve(r.ok); }
-        })
-        .catch(function(){
-          if (!done) { done = true; clearTimeout(timer); resolve(false); }
-        });
-    } catch (e) {
-      if (!done) { done = true; clearTimeout(timer); resolve(false); }
+    function finish(v){
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      resolve(v);
     }
+
+    sources.forEach(function(u){
+      fetch(u, { cache: 'no-store', mode: 'cors' })
+        .then(function(r){ if (r.ok) finish(true); })
+        .catch(function(){ /* 这个源失败就换下一个 */ });
+    });
   });
 }
 
-/* ---------- 跳转 ---------- */
-detectIPv6().then(function(has6){
-  var target = has6 ? IPV6_URL : IPV4_URL;
-  document.getElementById('tip').textContent = has6
-    ? '检测到 IPv6，正在进入快线…'
-    : '正在进入…';
-  setTimeout(function(){ location.replace(target); }, 650);
+/* ---------- 探测 https 线路是否活着 ---------- */
+function probeHttps(url){
+  if (!url) return Promise.resolve(false);
+  if (url.indexOf('https://') !== 0) return Promise.resolve(true);  // http 无法在 https 页面探测
+  return new Promise(function(resolve){
+    var done = false;
+    var timer = setTimeout(function(){ finish(false); }, 4000);
+    function finish(v){ if (done) return; done = true; clearTimeout(timer); resolve(v); }
+
+    fetch(url, { mode: 'no-cors', cache: 'no-store' })
+      .then(function(){ finish(true); })
+      .catch(function(){ finish(false); });
+  });
+}
+
+/* ---------- 页面元素 ---------- */
+var tip = document.getElementById('tip');
+var spinner = document.getElementById('spinner');
+var btn6 = document.getElementById('btn6');
+var btn4 = document.getElementById('btn4');
+var foot = document.getElementById('foot');
+
+function setButtons(cfg){
+  if (cfg.ipv6){
+    btn6.href = cfg.ipv6;
+    btn6.hidden = false;
+  }
+  if (cfg.ipv4){
+    btn4.href = cfg.ipv4;
+    btn4.hidden = false;
+  }
+  foot.textContent = cfg.updated
+    ? '线路更新于 ' + cfg.updated + ' · Merry Christmas'
+    : 'Merry Christmas';
+}
+
+/* ---------- 主流程 ---------- */
+loadEndpoint().then(function(cfg){
+  setButtons(cfg);
+
+  if (!cfg.ipv6 && !cfg.ipv4){
+    spinner.style.display = 'none';
+    tip.textContent = '线路正在维护，请稍后再来 🎄';
+    return;
+  }
+
+  Promise.all([detectIPv6(), probeHttps(cfg.ipv4)]).then(function(res){
+    var has6 = res[0];
+    var alive4 = res[1];
+
+    // 1) 有 IPv6 且配了 IPv6 地址 → 走快线
+    if (has6 && cfg.ipv6){
+      tip.textContent = '检测到 IPv6，正在进入快线…';
+      setTimeout(function(){ location.replace(cfg.ipv6); }, 1200);
+      return;
+    }
+
+    // 2) 通用线路可用 → 走通用线路
+    if (cfg.ipv4 && alive4){
+      tip.textContent = '正在进入…';
+      setTimeout(function(){ location.replace(cfg.ipv4); }, 900);
+      return;
+    }
+
+    // 3) 通用线路挂了，但用户有 IPv6 → 仍然给快线
+    if (has6 && cfg.ipv6){
+      tip.textContent = '通用线路维护中，请走 IPv6 快线';
+      spinner.style.display = 'none';
+      return;
+    }
+
+    // 4) 都不行
+    spinner.style.display = 'none';
+    tip.textContent = cfg.ipv4
+      ? '线路暂时有点忙，点下面的按钮再试一次'
+      : '线路正在维护，请稍后再来 🎄';
+  });
 });
 
-/* ---------- 兜底：3 秒后仍在原页，给出手动入口 ---------- */
-setTimeout(function(){
-  document.getElementById('btn6').href = IPV6_URL;
-  document.getElementById('btn4').href = IPV4_URL;
-  document.getElementById('spinner').style.display = 'none';
-  document.getElementById('manual').style.display = 'flex';
-  document.getElementById('tip').textContent = '如果久久没有跳转，请手动选择：';
-}, 3000);
+/* 手动按钮：点了就先播放一点反馈，避免用户以为没反应 */
+function bindClick(btn){
+  btn.addEventListener('click', function(){
+    tip.textContent = '正在进入…';
+  });
+}
+bindClick(btn6);
+bindClick(btn4);
 </script>
 </body>
 </html>
